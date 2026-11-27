@@ -119,6 +119,13 @@ class App:
     required_app_env: list[str] = field(default_factory=list)
     checks: list[str] = field(default_factory=list)
     native: bool = False
+    # Gradle module of the main bundle (native apps). Multi-module projects such as a phone app with a
+    # Wear OS app on the same listing set it to the phone module and list the others in extra_bundles:
+    # {"name": "wear", "module": "app", "file": "wear-release.aab", "env": "<VAR>", "track_prefix": "wear:"}.
+    module: str = "app"
+    extra_bundles: list[dict] = field(default_factory=list)
+    # Gradle project path prefixes the pipeline must not re-sign (e.g. ":watchfaces:" APKs need their own key).
+    unsigned_modules: list[str] = field(default_factory=list)
 
     @property
     def android(self) -> Path:
@@ -131,7 +138,7 @@ class App:
 
     @property
     def build_gradle(self) -> Path:
-        gradle = self.android / "app" / "build.gradle"
+        gradle = self.android / self.module / "build.gradle"
         kts = gradle.with_suffix(".gradle.kts")
         return kts if self.native and kts.exists() else gradle
 
@@ -170,6 +177,9 @@ def load_apps() -> dict[str, App]:
             required_app_env=cfg.get("required_app_env", []),
             checks=cfg.get("checks", []),
             native=app_type == "native",
+            module=cfg.get("module", "app"),
+            extra_bundles=cfg.get("extra_bundles", []),
+            unsigned_modules=cfg.get("unsigned_modules", []),
         )
     if not apps:
         raise PipelineError(f"No apps defined in {APPS_FILE.name}.")
@@ -298,7 +308,43 @@ def gradle_env(app: App, signing: Signing) -> dict[str, str]:
     env["PIPELINE_UPLOAD_KEY_ALIAS"] = signing.key_alias
     env["PIPELINE_UPLOAD_STORE_PASSWORD"] = signing.store_password
     env["PIPELINE_UPLOAD_KEY_PASSWORD"] = signing.key_password
+    env["PIPELINE_UNSIGNED_MODULES"] = ",".join(app.unsigned_modules)
     return env
+
+
+def module_gradle(app: App, module: str) -> Path:
+    gradle = app.android / module / "build.gradle"
+    kts = gradle.with_suffix(".gradle.kts")
+    return kts if kts.exists() else gradle
+
+
+def gradle_version_code(path: Path) -> int:
+    match = re.search(r"versionCode\s*=?\s*([\d_]+)", read_text(path))
+    if not match:
+        raise PipelineError(f"No versionCode in {posix(path)}")
+    return int(match.group(1).replace("_", ""))
+
+
+def build_targets(app: App, kind: str) -> list[tuple[str, Path, Path, dict | None]]:
+    """(gradle task, Gradle output, release copy, extra bundle or None) for every artifact of a build."""
+    artifact = ARTIFACTS[kind]
+    if app.module == "app" and not app.extra_bundles:
+        return [(artifact["gradle_task"], artifact["output"], app.release_file(kind), None)]
+    folder = "bundle" if kind == "aab" else "apk"
+    out = lambda module: Path(f"{module}/build/outputs/{folder}/release/{module}-release.{kind}")
+    targets = [(f":{app.module}:{artifact['gradle_task']}", out(app.module), app.release_file(kind), None)]
+    if kind == "aab":
+        targets += [(f":{extra['module']}:bundleRelease", out(extra["module"]), app.release_dir / extra["file"], extra)
+                    for extra in app.extra_bundles]
+    return targets
+
+
+def extra_bundle_path(app: App, extra: dict) -> Path:
+    value = env_var(extra["env"]) if extra.get("env") else ""
+    path = Path(value) if value else app.release_dir / extra["file"]
+    if not path.is_file():
+        raise PipelineError(f"{extra['name']} bundle not found: {posix(path)}. Build it with: python app.py aab {app.id}")
+    return path
 
 
 # ---------------------------------------------------------------- tools
@@ -550,7 +596,7 @@ def gradle_values(app: App) -> dict[str, str | None]:
     get = lambda pattern: (m.group(1) if (m := re.search(pattern, text)) else None)
     return {
         "applicationId": get(r"applicationId\s*=?\s*['\"]([^'\"]+)['\"]"),
-        "versionCode": get(r"versionCode\s*=?\s*(\d+)"),
+        "versionCode": (code.replace("_", "") if (code := get(r"versionCode\s*=?\s*([\d_]+)")) else None),
         "versionName": get(r"versionName\s*=?\s*['\"]([^'\"]*)['\"]"),
     }
 
@@ -576,7 +622,7 @@ def next_patch_version(version: str) -> str:
 
 def sync_gradle_versions(app: App, version: str, code: int) -> None:
     gradle = read_text(app.build_gradle)
-    gradle, code_hits = re.subn(r"(versionCode\s*=?\s*)\d+", rf"\g<1>{code}", gradle)
+    gradle, code_hits = re.subn(r"(versionCode\s*=?\s*)[\d_]+", rf"\g<1>{code}", gradle)
     gradle, name_hits = re.subn(r"(versionName\s*=?\s*)['\"][^'\"]*['\"]", rf'\g<1>"{version}"', gradle)
     if not code_hits or not name_hits:
         raise PipelineError(f"Could not find versionCode/versionName in {app.build_gradle}")
@@ -599,6 +645,15 @@ def bump_versions(app: App, last_code: int | None) -> dict[Path, str]:
     if app.native:
         sync_gradle_versions(app, new_version, new_code)
         print(f"\n🔼 Version bumped: {old_version} -> {new_version}, versionCode {old_code} -> {new_code}")
+        for extra in app.extra_bundles:
+            # Each extra bundle keeps its own versionCode series (e.g. watch = 2xxxxxx), bumped by one.
+            path = module_gradle(app, extra["module"])
+            originals[path] = text = read_text(path)
+            code = gradle_version_code(path)
+            text = re.sub(r"(versionCode\s*=?\s*)[\d_]+", rf"\g<1>{code + 1}", text)
+            text = re.sub(r"(versionName\s*=?\s*)['\"][^'\"]*['\"]", rf'\g<1>"{new_version}"', text)
+            write_text(path, text)
+            print(f"🔼 {extra['name']}: versionCode {code} -> {code + 1}")
         return originals
 
     config = json.loads(originals[app.app_json])
@@ -1055,7 +1110,10 @@ def preflight(app: App, apps: dict[str, App], kind: str, prebuild: bool = False,
 
 def confirm(prompt: str, default: bool = False) -> bool:
     suffix = " [Y/n]: " if default else " [y/N]: "
-    answer = input(prompt + suffix).strip().lower()
+    try:
+        answer = input(prompt + suffix).strip().lower()
+    except EOFError:
+        return default
     return default if not answer else answer in ("y", "yes")
 
 
@@ -1179,31 +1237,46 @@ def build(app: App, apps: dict[str, App], kind: str, bump_mode: bool | None = No
         if not app.native:
             sync_gradle_versions(app, version, code)
 
-        output = app.android / artifact["output"]
-        output.unlink(missing_ok=True)
+        targets = build_targets(app, kind)
+        for _, output, _, _ in targets:
+            (app.android / output).unlink(missing_ok=True)
         info(f"Building {artifact['file_name']} {version} (versionCode {code}) with Gradle")
         # Gradle does not see JS changes in workspace packages; always rebuild the JS bundle.
         js_bundle = [] if app.native else ["createBundleReleaseJsAndAssets", "--rerun"]
         run(
-            [str(gradlew(app)), "--init-script", str(SIGNING_INIT_SCRIPT), *js_bundle, artifact["gradle_task"]],
+            [str(gradlew(app)), "--init-script", str(SIGNING_INIT_SCRIPT), *js_bundle, *(t[0] for t in targets)],
             cwd=app.android,
             env=gradle_env(app, signing),
         )
-        if not output.exists():
-            raise PipelineError(f"Gradle finished but {output} was not found.")
-
-        info("Verifying signature and package name")
-        sha256 = verify_artifact(app, output, signing)
-        package = verify_package(app, output)
+        verified = []
+        for _, output, dest, extra in targets:
+            output = app.android / output
+            if not output.exists():
+                raise PipelineError(f"Gradle finished but {output} was not found.")
+            info(f"Verifying signature and package name of {output.name}")
+            verified.append((output, dest, extra, verify_artifact(app, output, signing), verify_package(app, output)))
     except (PipelineError, KeyboardInterrupt):
         if originals:
             restore_files(originals)
         raise
 
     app.release_dir.mkdir(exist_ok=True)
+    for output, target, extra, sha256, package in verified:
+        shutil.copy2(output, target)
+        if not extra:
+            record_build(app, kind, sha256, package)
+            continue
+        history = load_history()
+        history.setdefault(app.id, {})[f"{kind}:{extra['name']}"] = {
+            "package": package,
+            "versionCode": gradle_version_code(module_gradle(app, extra["module"])),
+            "built_at": datetime.now().isoformat(timespec="seconds"),
+            "sha256": pretty_digest(sha256),
+            "file": posix(target),
+        }
+        HISTORY_FILE.write_text(json.dumps(history, indent=2) + "\n", encoding="utf-8")
+        print(f"📦 {extra['name']} bundle -> {posix(target)}")
     dest = app.release_file(kind)
-    shutil.copy2(output, dest)
-    record_build(app, kind, sha256, package)
     size_mb = dest.stat().st_size / 1024**2
     minutes = (time.time() - started) / 60
     info(f"🎉 Built {dest.name} {version} (versionCode {code}) in {minutes:.1f} min -> {posix(dest)} ({size_mb:.1f} MB)")
@@ -1359,6 +1432,7 @@ def _upload_to_play(app: App, aab: Path | None, track: str | None, notes: str | 
     started = time.time()
     info(f"{app.name}: upload .aab to Google Play Console")
     key_file, client_email = play_service_account()
+    default_aab = aab is None
     aab = aab or configured_aab(app)
     print(f"AAB         {posix(aab)} ({aab.stat().st_size / 1024**2:.1f} MB)")
     print(f"Account     {client_email}")
@@ -1366,7 +1440,8 @@ def _upload_to_play(app: App, aab: Path | None, track: str | None, notes: str | 
     if not package:
         raise PipelineError(f"Could not read the package name from {aab.name}.")
     signing = signing_for(app)
-    if signing.missing or not Path(signing.store_file).is_file():
+    signing_ok = not signing.missing and Path(signing.store_file).is_file()
+    if not signing_ok:
         print(f"⚠️  Signing values for {app.id} are incomplete in {ENV_FILE.name}; skipping the local upload-key check.")
     else:
         verify_artifact(app, aab, signing)
@@ -1406,14 +1481,46 @@ def _upload_to_play(app: App, aab: Path | None, track: str | None, notes: str | 
         print("\r  ⬆️  100%")
         code = bundle["versionCode"]
 
+        def new_release(version_code) -> dict:
+            rel = {"versionCodes": [str(version_code)], "status": "completed"}
+            if notes:
+                rel["releaseNotes"] = [{"language": RELEASE_NOTES_LANGUAGE, "text": notes}]
+            return rel
+
+        release = new_release(code)
+        releases = [(track, release)]
+        # Extra bundles (e.g. the Wear OS app) go to their own form-factor track, e.g. wear:<track>.
+        for extra in (app.extra_bundles if default_aab else []):
+            path = extra_bundle_path(app, extra)
+            if signing_ok:
+                verify_artifact(app, path, signing)
+            progress["step"] = f"uploading the {extra['name']} bundle"
+            info(f"Uploading {extra['name']} bundle {path.name}")
+            request = edits.bundles().upload(packageName=package, editId=edit_id, media_body=MediaFileUpload(
+                str(path), mimetype="application/octet-stream", chunksize=UPLOAD_CHUNK_BYTES, resumable=True))
+            extra_bundle = None
+            while extra_bundle is None:
+                _, extra_bundle = request.next_chunk(num_retries=3)
+            print(f"  ✅ versionCode {extra_bundle['versionCode']}")
+            releases.append((extra.get("track_prefix", "") + track, new_release(extra_bundle["versionCode"])))
+
+        if len(releases) > 1:
+            listed = edits.tracks().list(packageName=package, editId=edit_id).execute(num_retries=3)
+            known = {t["track"] for t in listed.get("tracks", [])}
+            missing = [name for name, _ in releases if name not in known]
+            if missing:
+                raise PipelineError(f"Track(s) {', '.join(missing)} not found. Available: {', '.join(sorted(known))}. "
+                                    "A form factor track (wear:...) appears after you add the form factor in "
+                                    "Play Console > Test and release > Advanced settings > Form factors.")
+
         progress["step"] = f"publishing the release on the '{track}' track"
-        info(f"Publishing versionCode {code} on the '{track}' track")
-        release = {"versionCodes": [str(code)], "status": "completed"}
-        if notes:
-            release["releaseNotes"] = [{"language": RELEASE_NOTES_LANGUAGE, "text": notes}]
-        update_track = lambda: edits.tracks().update(
-            packageName=package, editId=edit_id, track=track, body={"track": track, "releases": [release]}
-        ).execute(num_retries=3)
+        info("Publishing " + ", ".join(f"versionCode {r['versionCodes'][0]} on '{name}'" for name, r in releases))
+
+        def update_track():
+            for name, rel in releases:
+                rel["status"] = release["status"]
+                edits.tracks().update(packageName=package, editId=edit_id, track=name,
+                                      body={"track": name, "releases": [rel]}).execute(num_retries=3)
         try:
             update_track()
         except HttpError as err:
@@ -1430,11 +1537,19 @@ def _upload_to_play(app: App, aab: Path | None, track: str | None, notes: str | 
         try:
             edits.commit(packageName=package, editId=edit_id).execute(num_retries=3)
         except HttpError as err:
+            message = describe_play_error(err)
+            if re.search(r"status draft may be created on draft app", message, re.I) and release["status"] != "draft":
+                # Some tracks only reject non-draft releases of a never-published app at commit time.
+                print("⚠️  Play only accepts draft releases until this app's first release is published; saving as draft.")
+                release["status"] = "draft"
+                update_track()
+                edits.commit(packageName=package, editId=edit_id).execute(num_retries=3)
             # Apps with managed publishing or a rejected update refuse automatic review submission.
-            if "changesNotSentForReview" not in describe_play_error(err):
+            elif "changesNotSentForReview" in message:
+                edits.commit(packageName=package, editId=edit_id, changesNotSentForReview=True).execute(num_retries=3)
+                sent_for_review = False
+            else:
                 raise
-            edits.commit(packageName=package, editId=edit_id, changesNotSentForReview=True).execute(num_retries=3)
-            sent_for_review = False
         edit_id = None
     except BaseException as err:
         if edit_id:

@@ -122,6 +122,76 @@
       "checks": [
         "gradlew testDebugUnitTest"
       ]
+    },
+    "task-wise": {
+      "name": "TaskWise",
+      "type": "native",
+      "path": "C:/all-projects/task-wise",
+      "project_dir": ".",
+      "npm_dir": ".",
+      "env": {
+        "store_file": "TASK_WISE_UPLOAD_STORE_FILE",
+        "key_alias": "TASK_WISE_UPLOAD_KEY_ALIAS",
+        "store_password": "TASK_WISE_UPLOAD_STORE_PASSWORD",
+        "key_password": "TASK_WISE_UPLOAD_KEY_PASSWORD",
+        "package_name": "TASK_WISE_PACKAGE_NAME",
+        "aab_path": "TASK_WISE_AAB_PATH"
+      },
+      "keystore_name": "task-wise-upload.keystore",
+      "required_app_env": [],
+      "checks": [
+        "gradlew testDebugUnitTest"
+      ]
+    },
+    "scroll-the-geeta": {
+      "name": "Scroll the Geeta",
+      "path": "C:/all-projects/scroll-the-geeta",
+      "project_dir": ".",
+      "npm_dir": ".",
+      "env": {
+        "store_file": "SCROLL_GEETA_UPLOAD_STORE_FILE",
+        "key_alias": "SCROLL_GEETA_UPLOAD_KEY_ALIAS",
+        "store_password": "SCROLL_GEETA_UPLOAD_STORE_PASSWORD",
+        "key_password": "SCROLL_GEETA_UPLOAD_KEY_PASSWORD",
+        "package_name": "SCROLL_GEETA_PACKAGE_NAME",
+        "aab_path": "SCROLL_GEETA_AAB_PATH"
+      },
+      "keystore_name": "scroll-the-geeta-upload.keystore",
+      "required_app_env": [],
+      "checks": [
+        "npm run typecheck"
+      ]
+    },
+    "watch-wise": {
+      "name": "Watch Wise",
+      "type": "native",
+      "path": "C:/all-projects/watch-wise",
+      "project_dir": ".",
+      "npm_dir": ".",
+      "module": "mobile",
+      "extra_bundles": [
+        {
+          "name": "wear",
+          "module": "app",
+          "file": "wear-release.aab",
+          "env": "WATCH_WISE_WEAR_AAB_PATH",
+          "track_prefix": "wear:"
+        }
+      ],
+      "unsigned_modules": [
+        ":watchfaces:"
+      ],
+      "env": {
+        "store_file": "WATCH_WISE_UPLOAD_STORE_FILE",
+        "key_alias": "WATCH_WISE_UPLOAD_KEY_ALIAS",
+        "store_password": "WATCH_WISE_UPLOAD_STORE_PASSWORD",
+        "key_password": "WATCH_WISE_UPLOAD_KEY_PASSWORD",
+        "package_name": "WATCH_WISE_PACKAGE_NAME",
+        "aab_path": "WATCH_WISE_AAB_PATH"
+      },
+      "keystore_name": "watch-wise-upload.keystore",
+      "required_app_env": [],
+      "checks": []
     }
   }
 }

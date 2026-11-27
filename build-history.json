@@ -45,18 +45,18 @@
   "connect-the-dots": {
     "aab": {
       "package": "com.connectthedots.game",
-      "version": "1.0.5",
-      "versionCode": 6,
-      "built_at": "2026-10-30T16:24:10",
+      "version": "1.0.9",
+      "versionCode": 10,
+      "built_at": "2026-11-24T17:09:03",
       "sha256": "35:53:A1:5B:4C:20:4F:6F:C6:FA:D2:D8:A7:23:E2:39:13:42:83:4B:C4:FC:ED:43:D4:2F:2F:52:63:A4:6B:11"
     },
     "play_upload": {
       "package": "com.connectthedots.game",
-      "versionCode": 6,
-      "track": "internal",
+      "versionCode": 10,
+      "track": "production",
       "status": "completed",
       "file": "C:/all-projects/connect-the-dots/release/app-release.aab",
-      "uploaded_at": "2026-10-30T16:39:48"
+      "uploaded_at": "2026-11-24T17:11:26"
     }
   },
   "scroll-guard": {
@@ -66,6 +66,71 @@
       "versionCode": 1,
       "built_at": "2026-11-01T16:03:17",
       "sha256": "7D:CA:9D:BB:12:AF:22:DE:C6:6B:A0:95:F6:93:10:A0:2F:24:47:63:1E:7F:F9:C4:B2:36:01:9B:C9:DF:14:E4"
+    }
+  },
+  "task-wise": {
+    "aab": {
+      "package": "com.nightwise.taskwise",
+      "version": "1.0.1",
+      "versionCode": 2,
+      "built_at": "2026-11-27T18:08:36",
+      "sha256": "D3:54:04:F0:27:7F:48:E0:A1:2D:86:7B:6A:B2:CE:63:F1:86:1A:E7:69:8A:DE:B5:CC:DE:17:14:68:5B:F4:D0"
+    },
+    "play_upload": {
+      "package": "com.nightwise.taskwise",
+      "versionCode": 2,
+      "track": "alpha",
+      "status": "draft",
+      "file": "C:/all-projects/task-wise/release/app-release.aab",
+      "uploaded_at": "2026-11-27T18:12:37"
+    }
+  },
+  "scroll-the-geeta": {
+    "aab": {
+      "package": "com.nightwise.scrollthegeeta",
+      "version": "1.0.2",
+      "versionCode": 3,
+      "built_at": "2026-11-27T19:22:28",
+      "sha256": "DF:E3:BA:06:4D:41:E9:4B:64:B6:52:EA:61:49:85:1C:0A:A8:1F:0E:5C:42:99:07:10:CD:24:FC:3F:1E:A4:85"
+    },
+    "apk": {
+      "package": "com.nightwise.scrollthegeeta",
+      "version": "1.0.0",
+      "versionCode": 1,
+      "built_at": "2026-11-27T18:47:34",
+      "sha256": "DF:E3:BA:06:4D:41:E9:4B:64:B6:52:EA:61:49:85:1C:0A:A8:1F:0E:5C:42:99:07:10:CD:24:FC:3F:1E:A4:85"
+    },
+    "play_upload": {
+      "package": "com.nightwise.scrollthegeeta",
+      "versionCode": 3,
+      "track": "alpha",
+      "status": "draft",
+      "file": "C:/all-projects/scroll-the-geeta/release/app-release.aab",
+      "uploaded_at": "2026-11-27T19:23:58"
+    }
+  },
+  "watch-wise": {
+    "aab": {
+      "package": "com.nightwise.watchwise",
+      "version": "1.0.0",
+      "versionCode": 1000002,
+      "built_at": "2026-11-27T22:49:20",
+      "sha256": "14:50:DC:08:13:B9:0A:A0:CF:B3:44:AC:2C:7C:02:1F:A0:C3:F3:56:73:6B:23:1F:79:C4:75:CA:4F:BF:F6:94"
+    },
+    "aab:wear": {
+      "package": "com.nightwise.watchwise",
+      "versionCode": 2000002,
+      "built_at": "2026-11-27T22:49:20",
+      "sha256": "14:50:DC:08:13:B9:0A:A0:CF:B3:44:AC:2C:7C:02:1F:A0:C3:F3:56:73:6B:23:1F:79:C4:75:CA:4F:BF:F6:94",
+      "file": "C:/all-projects/watch-wise/release/wear-release.aab"
+    },
+    "play_upload": {
+      "package": "com.nightwise.watchwise",
+      "versionCode": 1000002,
+      "track": "alpha",
+      "status": "draft",
+      "file": "C:/all-projects/watch-wise/release/app-release.aab",
+      "uploaded_at": "2026-11-27T22:58:59"
     }
   }
 }

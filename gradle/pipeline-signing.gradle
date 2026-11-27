@@ -3,9 +3,12 @@
 // whatever signingConfig the app's own build.gradle declares (Expo templates default to debug).
 
 def storeFilePath = System.getenv('PIPELINE_UPLOAD_STORE_FILE')
+// Comma-separated project path prefixes that keep their own signing (e.g. ':watchfaces:').
+def unsignedPrefixes = (System.getenv('PIPELINE_UNSIGNED_MODULES') ?: '').split(',').findAll { it }
 
 if (storeFilePath) {
     allprojects { project ->
+        if (unsignedPrefixes.any { project.path.startsWith(it) }) return
         project.pluginManager.withPlugin('com.android.application') {
             def components = project.extensions.getByName('androidComponents')
             components.finalizeDsl(new Action<Object>() {
