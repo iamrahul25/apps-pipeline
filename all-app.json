@@ -123,6 +123,26 @@
         "gradlew testDebugUnitTest"
       ]
     },
+    "time-wise": {
+      "name": "TimeWise",
+      "type": "native",
+      "path": "C:/all-projects/time-wise",
+      "project_dir": ".",
+      "npm_dir": ".",
+      "env": {
+        "store_file": "TIME_WISE_UPLOAD_STORE_FILE",
+        "key_alias": "TIME_WISE_UPLOAD_KEY_ALIAS",
+        "store_password": "TIME_WISE_UPLOAD_STORE_PASSWORD",
+        "key_password": "TIME_WISE_UPLOAD_KEY_PASSWORD",
+        "package_name": "TIME_WISE_PACKAGE_NAME",
+        "aab_path": "TIME_WISE_AAB_PATH"
+      },
+      "keystore_name": "scrollguard-release.keystore",
+      "required_app_env": [],
+      "checks": [
+        "gradlew testDebugUnitTest"
+      ]
+    },
     "task-wise": {
       "name": "TaskWise",
       "type": "native",
