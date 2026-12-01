@@ -112,25 +112,25 @@
   "watch-wise": {
     "aab": {
       "package": "com.nightwise.watchwise",
-      "version": "1.0.0",
-      "versionCode": 1000002,
-      "built_at": "2026-11-27T22:49:20",
+      "version": "1.0.2",
+      "versionCode": 1000004,
+      "built_at": "2026-11-29T00:25:48",
       "sha256": "14:50:DC:08:13:B9:0A:A0:CF:B3:44:AC:2C:7C:02:1F:A0:C3:F3:56:73:6B:23:1F:79:C4:75:CA:4F:BF:F6:94"
     },
     "aab:wear": {
       "package": "com.nightwise.watchwise",
-      "versionCode": 2000002,
-      "built_at": "2026-11-27T22:49:20",
+      "versionCode": 2000004,
+      "built_at": "2026-11-29T00:25:48",
       "sha256": "14:50:DC:08:13:B9:0A:A0:CF:B3:44:AC:2C:7C:02:1F:A0:C3:F3:56:73:6B:23:1F:79:C4:75:CA:4F:BF:F6:94",
       "file": "C:/all-projects/watch-wise/release/wear-release.aab"
     },
     "play_upload": {
       "package": "com.nightwise.watchwise",
-      "versionCode": 1000002,
+      "versionCode": 1000004,
       "track": "alpha",
-      "status": "draft",
+      "status": "completed",
       "file": "C:/all-projects/watch-wise/release/app-release.aab",
-      "uploaded_at": "2026-11-27T22:58:59"
+      "uploaded_at": "2026-11-29T00:27:12"
     }
   }
 }
